@@ -1,0 +1,256 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}{{ exam.title }} | SQL Arena{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/codemirror@5.65.16/lib/codemirror.min.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/codemirror@5.65.16/theme/dracula.min.css">
+{% endblock %}
+
+{% block navbar %}{% endblock %}
+
+{% block content %}
+<div class="exam-workspace d-flex flex-column min-vh-100 bg-light">
+    <!-- Top Exam Header Bar -->
+    <header class="bg-dark text-white px-3 px-lg-4 py-2 border-bottom border-secondary sticky-top">
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+            <div class="d-flex align-items-center gap-3">
+                <span class="fw-bold text-success d-flex align-items-center gap-1">
+                    <i class="bi bi-database-check"></i> SQL Arena
+                </span>
+                <span class="vr bg-secondary d-none d-md-inline"></span>
+                <div>
+                    <div class="fw-semibold small mb-0">{{ exam.title }}</div>
+                    <div class="text-white-50" style="font-size: 0.75rem;">
+                        <i class="bi bi-person me-1"></i>{{ participant.full_name }}
+                    </div>
+                </div>
+            </div>
+
+            <!-- Question Pills -->
+            <div class="d-flex align-items-center gap-1 flex-wrap">
+                <span class="small text-white-50 me-2 d-none d-md-inline">
+                    Question {{ current_number }} of {{ total_questions }}
+                </span>
+                {% for nav in question_nav %}
+                    <a
+                        href="?q={{ nav.question.pk }}"
+                        class="btn btn-sm {% if nav.is_current %}btn-light fw-bold{% elif nav.is_answered %}btn-success{% else %}btn-outline-secondary text-white{% endif %} question-nav-pill"
+                        data-question-link="true"
+                        title="Question {{ nav.number }}: {{ nav.question.title }}"
+                    >
+                        {{ nav.number }}
+                    </a>
+                {% endfor %}
+            </div>
+
+            <!-- Countdown Timer & Finish -->
+            <div class="d-flex align-items-center gap-2">
+                <div
+                    id="examTimerBadge"
+                    class="badge bg-secondary px-3 py-2 font-monospace fs-6"
+                    data-remaining-seconds="{{ remaining_seconds }}"
+                >
+                    <i class="bi bi-stopwatch me-1"></i>
+                    <span id="examTimerDisplay">--:--</span>
+                </div>
+                <button
+                    type="button"
+                    class="btn btn-danger btn-sm fw-semibold"
+                    data-bs-toggle="modal"
+                    data-bs-target="#finishExamModal"
+                >
+                    <i class="bi bi-flag-fill me-1"></i>Finish Exam
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Hidden Finish Form for Timer Expiry & Modal Confirm -->
+    <form method="post" action="{% url 'attempts:finish_exam' attempt.attempt_uid %}" id="finishExamForm" class="d-none">
+        {% csrf_token %}
+        <input type="hidden" name="auto_submit" id="autoSubmitInput" value="0">
+    </form>
+
+    <!-- Split Workspace -->
+    <div class="container-fluid py-3 px-3 px-lg-4 flex-grow-1">
+        <div class="row g-3 h-100">
+            <!-- Left Pane: Question Description & Table Schemas -->
+            <div class="col-lg-5 d-flex flex-column gap-3">
+                <div class="card border-0 shadow-sm">
+                    <div class="card-body p-4">
+                        <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+                            <h1 class="h5 fw-bold mb-0">
+                                Q{{ current_number }}. {{ current_question.title }}
+                            </h1>
+                            <span class="badge bg-success-subtle text-success border border-success-subtle flex-shrink-0">
+                                {{ current_question.marks }} Marks
+                            </span>
+                        </div>
+                        <div class="d-flex flex-wrap gap-2 mb-3">
+                            <span class="badge bg-light text-dark border">{{ current_question.get_dialect_display }}</span>
+                            {% if current_question.order_matters %}
+                                <span class="badge bg-info-subtle text-info-emphasis border border-info-subtle">
+                                    <i class="bi bi-sort-numeric-down me-1"></i>Row order matters
+                                </span>
+                            {% endif %}
+                            <span
+                                id="answerSavedBadge"
+                                class="badge {% if has_submitted_answer %}bg-success-subtle text-success border border-success-subtle{% else %}bg-warning-subtle text-warning-emphasis border border-warning-subtle{% endif %}"
+                            >
+                                {% if has_submitted_answer %}Answer Saved{% else %}Not Submitted Yet{% endif %}
+                            </span>
+                        </div>
+
+                        <div class="text-dark small lh-base">
+                            {{ current_question.description|linebreaksbr }}
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card border-0 shadow-sm flex-grow-1">
+                    <div class="card-header bg-white py-2 d-flex justify-content-between align-items-center">
+                        <span class="fw-semibold small text-uppercase text-muted">
+                            <i class="bi bi-table me-1"></i>Database Schema
+                        </span>
+                    </div>
+                    <div class="card-body p-3">
+                        {% for ds in datasets %}
+                            <div class="mb-3">
+                                <div class="d-flex flex-wrap gap-1 mb-2">
+                                    {% for tbl in ds.table_names %}
+                                        <span class="badge bg-dark text-white font-monospace">{{ tbl }}</span>
+                                    {% endfor %}
+                                </div>
+                                <pre class="small bg-light border rounded p-2 mb-0" style="max-height: 220px; overflow: auto;"><code>{{ ds.schema_sql }}</code></pre>
+                            </div>
+                        {% empty %}
+                            <p class="small text-muted mb-0">No schema definitions available.</p>
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right Pane: SQL Editor & Output -->
+            <div class="col-lg-7 d-flex flex-column gap-3">
+                <div class="card border-0 shadow-sm">
+                    <div class="card-header bg-white py-2 d-flex justify-content-between align-items-center flex-wrap gap-2">
+                        <div class="d-flex align-items-center gap-2">
+                            <span class="fw-semibold small text-uppercase text-muted">
+                                <i class="bi bi-terminal me-1"></i>PostgreSQL Editor
+                            </span>
+                            <span class="badge bg-light text-muted border d-none d-md-inline" style="font-weight: normal;">
+                                Ctrl+Enter: Run
+                            </span>
+                        </div>
+                        <div class="d-flex gap-2">
+                            <button
+                                type="button"
+                                id="executeQueryBtn"
+                                class="btn btn-outline-primary btn-sm fw-semibold"
+                                data-execute-url="{% url 'attempts:execute_query' attempt.attempt_uid current_question.pk %}"
+                            >
+                                <i class="bi bi-play-fill me-1"></i>Execute Query
+                            </button>
+                            <button
+                                type="button"
+                                id="submitAnswerBtn"
+                                class="btn btn-success btn-sm fw-semibold"
+                                data-submit-url="{% url 'attempts:submit_answer' attempt.attempt_uid current_question.pk %}"
+                            >
+                                <i class="bi bi-check2-circle me-1"></i>Submit Answer
+                            </button>
+                        </div>
+                    </div>
+                    <div class="card-body p-0">
+                        <textarea
+                            id="participantSqlEditor"
+                            class="form-control font-monospace"
+                            rows="10"
+                            data-attempt-uid="{{ attempt.attempt_uid }}"
+                            data-question-id="{{ current_question.pk }}"
+                        >{{ saved_sql }}</textarea>
+                    </div>
+                </div>
+
+                <!-- SQL Output Section -->
+                <div class="card border-0 shadow-sm flex-grow-1">
+                    <div class="card-header bg-white py-2 d-flex justify-content-between align-items-center flex-wrap gap-2">
+                        <span class="fw-semibold small text-uppercase text-muted">
+                            <i class="bi bi-layout-text-window me-1"></i>Query Output
+                        </span>
+                        <span id="outputMetaText" class="small text-muted">
+                            Run your query to inspect results here.
+                        </span>
+                    </div>
+                    <div class="card-body p-3">
+                        <div id="submitNoticeBox" class="alert alert-success py-2 small d-none"></div>
+                        <div id="sqlErrorBox" class="alert alert-danger py-2 small d-none mb-0"></div>
+                        <div id="sqlOutputPlaceholder" class="text-center py-4 text-muted small">
+                            No query executed yet. Click <strong>Execute Query</strong> to test or <strong>Submit Answer</strong> to save.
+                        </div>
+                        <div id="sqlResultTableWrap" class="table-responsive border rounded d-none" style="max-height: 300px;">
+                            <table class="table table-sm table-striped table-hover mb-0 font-monospace small" id="sqlResultTable">
+                                <thead class="table-dark sticky-top"></thead>
+                                <tbody></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Previous / Next Question Navigation -->
+                <div class="d-flex justify-content-between align-items-center">
+                    {% if prev_question %}
+                        <a href="?q={{ prev_question.pk }}" class="btn btn-outline-secondary btn-sm" data-question-link="true">
+                            <i class="bi bi-arrow-left me-1"></i>Previous Question
+                        </a>
+                    {% else %}
+                        <span></span>
+                    {% endif %}
+
+                    {% if next_question %}
+                        <a href="?q={{ next_question.pk }}" class="btn btn-primary btn-sm" data-question-link="true">
+                            Next Question<i class="bi bi-arrow-right ms-1"></i>
+                        </a>
+                    {% else %}
+                        <button type="button" class="btn btn-danger btn-sm" data-bs-toggle="modal" data-bs-target="#finishExamModal">
+                            Finish &amp; Submit Exam<i class="bi bi-check-lg ms-1"></i>
+                        </button>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Finish Exam Confirmation Modal -->
+<div class="modal fade" id="finishExamModal" tabindex="-1" aria-labelledby="finishExamModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title fw-bold" id="finishExamModalLabel">Finish Examination?</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <p class="mb-2">Are you sure you want to finish and submit this examination?</p>
+                <p class="small text-muted mb-0">
+                    Only saved answers (submitted via <strong>Submit Answer</strong>) will be graded. Once finished, you cannot resume or modify answers.
+                </p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Continue Exam</button>
+                <button type="button" class="btn btn-danger" id="confirmFinishBtn">
+                    <i class="bi bi-flag-fill me-1"></i>Yes, Finish Examination
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/codemirror@5.65.16/lib/codemirror.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/codemirror@5.65.16/mode/sql/sql.min.js"></script>
+<script src="{% static 'js/exam_workspace.js' %}"></script>
+{% endblock %}

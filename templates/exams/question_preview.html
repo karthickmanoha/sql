@@ -1,0 +1,134 @@
+{% extends "admin_portal/base_admin.html" %}
+{% load static %}
+
+{% block title %}Preview &amp; Test: {{ question.title }} | SQL Arena{% endblock %}
+{% block page_title %}Question Preview &amp; Test Console{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/codemirror@5.65.16/lib/codemirror.min.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/codemirror@5.65.16/theme/eclipse.min.css">
+{% endblock %}
+
+{% block header_actions %}
+<div class="d-flex gap-2">
+    <a href="{% url 'exams:question_edit' exam.pk question.pk %}" class="btn btn-outline-secondary btn-sm">
+        <i class="bi bi-pencil me-1"></i>Edit Question
+    </a>
+    <a href="{% url 'exams:exam_detail' exam.pk %}" class="btn btn-outline-primary btn-sm">
+        <i class="bi bi-arrow-left me-1"></i>Back to Exam
+    </a>
+</div>
+{% endblock %}
+
+{% block admin_content %}
+<div class="row g-4">
+    <!-- Participant-Facing Question Preview -->
+    <div class="col-lg-5">
+        <div class="card border-0 shadow-sm mb-4">
+            <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+                <span class="badge bg-primary-subtle text-primary">Participant View Preview</span>
+                <span class="badge bg-success-subtle text-success">{{ question.marks }} Marks</span>
+            </div>
+            <div class="card-body p-4">
+                <h2 class="h5 fw-bold mb-2">#{{ question.display_order }}. {{ question.title }}</h2>
+                <div class="d-flex flex-wrap gap-2 mb-3">
+                    <span class="badge bg-light text-dark border">{{ question.get_dialect_display }}</span>
+                    {% if question.order_matters %}
+                        <span class="badge bg-info-subtle text-info-emphasis border border-info-subtle">Row Order Matters</span>
+                    {% else %}
+                        <span class="badge bg-light text-muted border">Row Order Flexible</span>
+                    {% endif %}
+                </div>
+                <p class="text-secondary mb-4">{{ question.description|linebreaksbr }}</p>
+
+                <h3 class="h6 fw-bold mb-2">Available Tables</h3>
+                {% for ds in datasets %}
+                    <div class="border rounded-3 p-3 bg-light mb-3">
+                        <div class="d-flex flex-wrap gap-1 mb-2">
+                            {% for tbl in ds.table_names %}
+                                <span class="badge bg-dark text-white">{{ tbl }}</span>
+                            {% empty %}
+                                <span class="badge bg-secondary">Dataset {{ forloop.counter }}</span>
+                            {% endfor %}
+                        </div>
+                        <details>
+                            <summary class="small fw-medium text-primary" style="cursor: pointer;">View Table Schema &amp; Sample Inserts</summary>
+                            <pre class="small bg-white border rounded p-2 mt-2 mb-2"><code>{{ ds.schema_sql }}</code></pre>
+                            {% if ds.seed_sql %}
+                                <pre class="small bg-white border rounded p-2 mb-0"><code>{{ ds.seed_sql }}</code></pre>
+                            {% endif %}
+                        </details>
+                    </div>
+                {% empty %}
+                    <div class="alert alert-warning small mb-0">No datasets configured for this question.</div>
+                {% endfor %}
+            </div>
+        </div>
+
+        <div class="card border-0 shadow-sm">
+            <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+                <h3 class="h6 fw-bold mb-0">Saved Expected Output (Private)</h3>
+                <span id="expectedOutputBadge" class="badge {% if question.expected_output.columns %}bg-success-subtle text-success{% else %}bg-warning-subtle text-warning-emphasis{% endif %}">
+                    {% if question.expected_output.columns %}
+                        {{ question.expected_output.rows|length }} row{{ question.expected_output.rows|length|pluralize }}
+                    {% else %}
+                        Not saved
+                    {% endif %}
+                </span>
+            </div>
+            <div class="card-body">
+                <pre id="savedExpectedOutputPre" class="small bg-light border rounded p-2 mb-0" style="max-height: 240px; overflow: auto;"><code>{{ expected_output_pretty|default:"No expected output saved yet. Run your reference SQL query and click 'Save as Expected Output'." }}</code></pre>
+            </div>
+        </div>
+    </div>
+
+    <!-- Admin Interactive SQL Test Console -->
+    <div class="col-lg-7">
+        <div class="card border-0 shadow-sm mb-4">
+            <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
+                <h3 class="h6 fw-bold mb-0">Interactive SQL Test Runner</h3>
+                <button
+                    type="button"
+                    id="runPreviewQueryBtn"
+                    class="btn btn-success btn-sm"
+                    data-test-url="{% url 'exams:question_test_query' exam.pk question.pk %}"
+                    data-save-expected-url="{% url 'exams:question_save_expected_output' exam.pk question.pk %}"
+                >
+                    <i class="bi bi-play-fill me-1"></i>Run Test Query
+                </button>
+            </div>
+            <div class="card-body p-4">
+                <label for="previewSqlInput" class="form-label small fw-medium text-muted">
+                    SQL Query (preloaded with Admin Reference SQL):
+                </label>
+                <textarea id="previewSqlInput" class="form-control font-monospace sql-editor-textarea" rows="8">{{ question.reference_sql }}</textarea>
+
+                <div class="d-flex justify-content-between align-items-center mt-3 flex-wrap gap-2">
+                    <div id="previewMetaStatus" class="small text-muted">Ready to test against isolated sandbox.</div>
+                    <button type="button" id="saveAsExpectedBtn" class="btn btn-outline-primary btn-sm d-none">
+                        <i class="bi bi-bookmark-check me-1"></i>Save Output as Expected Output
+                    </button>
+                </div>
+
+                <div id="previewErrorBox" class="alert alert-danger mt-3 d-none mb-0"></div>
+
+                <div id="previewResultWrapper" class="mt-3 d-none">
+                    <div class="table-responsive border rounded">
+                        <table class="table table-sm table-striped table-hover mb-0" id="previewResultTable">
+                            <thead class="table-dark"></thead>
+                            <tbody></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+{{ block.super }}
+<script src="https://cdn.jsdelivr.net/npm/codemirror@5.65.16/lib/codemirror.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/codemirror@5.65.16/mode/sql/sql.min.js"></script>
+<script src="{% static 'js/question_editor.js' %}"></script>
+{% endblock %}

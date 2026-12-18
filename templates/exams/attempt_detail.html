@@ -1,0 +1,91 @@
+{% extends "admin_portal/base_admin.html" %}
+
+{% block title %}{{ participant.full_name }} Answers | {{ exam.title }}{% endblock %}
+{% block page_title %}Participant Submission Inspection{% endblock %}
+
+{% block header_actions %}
+<a href="{% url 'exams:exam_results' exam.pk %}" class="btn btn-outline-secondary btn-sm">
+    <i class="bi bi-arrow-left me-1"></i>Back to Results
+</a>
+{% endblock %}
+
+{% block admin_content %}
+<div class="card border-0 shadow-sm mb-4">
+    <div class="card-body p-4">
+        <div class="row g-3 align-items-center">
+            <div class="col-md-6">
+                <h2 class="h4 fw-bold mb-1">{{ participant.full_name }}</h2>
+                <div class="small text-muted">
+                    Exam: <strong>{{ exam.title }}</strong> &middot; Attempt ID: <code>{{ attempt.attempt_uid }}</code>
+                </div>
+                <div class="small text-muted mt-1">
+                    Started: {{ attempt.started_at|date:"M d, Y H:i:s" }}
+                    {% if attempt.completed_at %}
+                        &middot; Completed: {{ attempt.completed_at|date:"M d, Y H:i:s" }}
+                    {% endif %}
+                </div>
+            </div>
+            <div class="col-md-6 text-md-end">
+                {% if result %}
+                    <div class="h4 fw-bold text-success mb-1">
+                        {{ result.marks_obtained }} / {{ result.total_marks }} ({{ result.percentage }}%)
+                    </div>
+                    <div class="small text-muted">
+                        {{ result.correct_count }} correct, {{ result.incorrect_count }} incorrect &middot; Time: {{ completion_duration }}
+                    </div>
+                {% else %}
+                    <span class="badge bg-info-subtle text-info-emphasis px-3 py-2">Attempt In Progress</span>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="d-grid gap-3">
+    {% for item in answer_rows %}
+        <div class="card border-0 shadow-sm">
+            <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
+                <div>
+                    <span class="badge bg-light text-dark border me-2">#{{ item.number }}</span>
+                    <span class="fw-bold">{{ item.question.title }}</span>
+                </div>
+                <div class="d-flex align-items-center gap-2">
+                    {% if not item.answer %}
+                        <span class="badge bg-secondary-subtle text-secondary">Not Answered</span>
+                        <span class="fw-semibold small">0.00 / {{ item.question.marks }}</span>
+                    {% elif item.answer.is_correct %}
+                        <span class="badge bg-success-subtle text-success">Correct</span>
+                        <span class="fw-semibold small text-success">{{ item.answer.marks_awarded }} / {{ item.question.marks }}</span>
+                    {% else %}
+                        <span class="badge bg-danger-subtle text-danger">Incorrect</span>
+                        <span class="fw-semibold small text-danger">{{ item.answer.marks_awarded }} / {{ item.question.marks }}</span>
+                    {% endif %}
+                </div>
+            </div>
+            <div class="card-body p-4">
+                <div class="row g-3">
+                    <div class="col-lg-6">
+                        <div class="small fw-semibold text-muted text-uppercase mb-1">Submitted SQL Query</div>
+                        {% if item.answer and item.answer.submitted_sql %}
+                            <pre class="small bg-light border rounded p-3 mb-2" style="max-height: 220px; overflow: auto;"><code>{{ item.answer.submitted_sql }}</code></pre>
+                            {% if item.answer.execution_error %}
+                                <div class="alert alert-danger py-2 small mb-0">
+                                    <strong>Execution Error:</strong> {{ item.answer.execution_error }}
+                                </div>
+                            {% elif item.answer.execution_time_ms is not None %}
+                                <div class="small text-muted">Executed in {{ item.answer.execution_time_ms }} ms</div>
+                            {% endif %}
+                        {% else %}
+                            <div class="text-muted small fst-italic">No SQL submitted for this question.</div>
+                        {% endif %}
+                    </div>
+                    <div class="col-lg-6">
+                        <div class="small fw-semibold text-muted text-uppercase mb-1">Admin Reference SQL</div>
+                        <pre class="small bg-light border rounded p-3 mb-0" style="max-height: 220px; overflow: auto;"><code>{{ item.question.reference_sql }}</code></pre>
+                    </div>
+                </div>
+            </div>
+        </div>
+    {% endfor %}
+</div>
+{% endblock %}

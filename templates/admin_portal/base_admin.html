@@ -1,0 +1,115 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block navbar %}{% endblock %}
+
+{% block content %}
+<div class="admin-shell d-flex min-vh-100">
+    <!-- Desktop Sidebar -->
+    <aside class="admin-sidebar bg-dark text-white d-none d-lg-flex flex-column flex-shrink-0 p-3">
+        <a href="{% url 'exams:dashboard' %}" class="d-flex align-items-center gap-2 text-white text-decoration-none px-2 py-2 mb-3">
+            <i class="bi bi-database-check text-success fs-4"></i>
+            <span class="fs-5 fw-bold">SQL Arena</span>
+        </a>
+        <div class="text-uppercase text-secondary small fw-semibold px-2 mb-2">Admin Portal</div>
+        <ul class="nav nav-pills flex-column gap-1 mb-auto">
+            <li class="nav-item">
+                <a href="{% url 'exams:dashboard' %}" class="nav-link {% if active_nav == 'dashboard' %}active bg-success{% else %}text-white-50{% endif %}">
+                    <i class="bi bi-speedometer2 me-2"></i>Dashboard
+                </a>
+            </li>
+            <li class="nav-item">
+                <a href="{% url 'exams:exam_list' %}" class="nav-link {% if active_nav == 'exams' %}active bg-success{% else %}text-white-50{% endif %}">
+                    <i class="bi bi-journal-code me-2"></i>Examinations
+                </a>
+            </li>
+            <li class="nav-item">
+                <a href="{% url 'exams:exam_create' %}" class="nav-link text-white-50">
+                    <i class="bi bi-plus-circle me-2"></i>New Examination
+                </a>
+            </li>
+        </ul>
+
+        <hr class="border-secondary">
+        <div class="px-2">
+            <div class="small text-white-50 mb-2">
+                <i class="bi bi-person-badge me-1"></i>{{ request.user.username }}
+            </div>
+            <form method="post" action="{% url 'accounts:logout' %}">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-outline-danger btn-sm w-100">
+                    <i class="bi bi-box-arrow-right me-1"></i>Logout
+                </button>
+            </form>
+        </div>
+    </aside>
+
+    <!-- Mobile Offcanvas Sidebar -->
+    <div class="offcanvas offcanvas-start bg-dark text-white" tabindex="-1" id="adminSidebarDrawer" aria-labelledby="adminSidebarDrawerLabel">
+        <div class="offcanvas-header border-bottom border-secondary">
+            <h5 class="offcanvas-title fw-bold d-flex align-items-center gap-2" id="adminSidebarDrawerLabel">
+                <i class="bi bi-database-check text-success"></i>
+                <span>SQL Arena</span>
+            </h5>
+            <button type="button" class="btn-close btn-close-white" data-bs-dismiss="offcanvas" aria-label="Close"></button>
+        </div>
+        <div class="offcanvas-body d-flex flex-column">
+            <ul class="nav nav-pills flex-column gap-1 mb-auto">
+                <li class="nav-item">
+                    <a href="{% url 'exams:dashboard' %}" class="nav-link {% if active_nav == 'dashboard' %}active bg-success{% else %}text-white-50{% endif %}">
+                        <i class="bi bi-speedometer2 me-2"></i>Dashboard
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a href="{% url 'exams:exam_list' %}" class="nav-link {% if active_nav == 'exams' %}active bg-success{% else %}text-white-50{% endif %}">
+                        <i class="bi bi-journal-code me-2"></i>Examinations
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a href="{% url 'exams:exam_create' %}" class="nav-link text-white-50">
+                        <i class="bi bi-plus-circle me-2"></i>New Examination
+                    </a>
+                </li>
+            </ul>
+            <hr class="border-secondary">
+            <form method="post" action="{% url 'accounts:logout' %}">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-outline-danger btn-sm w-100">
+                    <i class="bi bi-box-arrow-right me-1"></i>Logout
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Main Workspace -->
+    <div class="flex-grow-1 d-flex flex-column bg-light min-w-0">
+        <header class="bg-white border-bottom px-3 px-lg-4 py-3 d-flex align-items-center justify-content-between">
+            <div class="d-flex align-items-center gap-2">
+                <button class="btn btn-outline-secondary btn-sm d-lg-none" type="button" data-bs-toggle="offcanvas" data-bs-target="#adminSidebarDrawer" aria-controls="adminSidebarDrawer">
+                    <i class="bi bi-list"></i>
+                </button>
+                <h1 class="h5 fw-bold mb-0">{% block page_title %}Admin Portal{% endblock %}</h1>
+            </div>
+            <div class="d-flex align-items-center gap-2">
+                {% block header_actions %}{% endblock %}
+            </div>
+        </header>
+
+        <div class="p-3 p-lg-4 flex-grow-1">
+            {% if messages %}
+                {% for message in messages %}
+                    <div class="alert alert-{{ message.tags|default:'info' }} alert-dismissible fade show" role="alert">
+                        {{ message }}
+                        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                    </div>
+                {% endfor %}
+            {% endif %}
+            {% block admin_content %}{% endblock %}
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'js/admin.js' %}"></script>
+{% endblock %}

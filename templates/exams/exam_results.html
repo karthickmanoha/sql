@@ -1,0 +1,158 @@
+{% extends "admin_portal/base_admin.html" %}
+
+{% block title %}Results: {{ exam.title }} | SQL Arena Admin{% endblock %}
+{% block page_title %}Examination Results &mdash; {{ exam.title }}{% endblock %}
+
+{% block header_actions %}
+<div class="d-flex flex-wrap gap-2">
+    <a href="{% url 'exams:exam_leaderboard' exam.pk %}" class="btn btn-outline-primary btn-sm">
+        <i class="bi bi-trophy me-1"></i>Leaderboard
+    </a>
+    <a href="{% url 'exams:exam_results_export' exam.pk %}?format=csv" class="btn btn-outline-secondary btn-sm">
+        <i class="bi bi-filetype-csv me-1"></i>Export CSV
+    </a>
+    <a href="{% url 'exams:exam_results_export' exam.pk %}?format=xlsx" class="btn btn-success btn-sm">
+        <i class="bi bi-file-earmark-excel me-1"></i>Export Excel
+    </a>
+    <a href="{% url 'exams:exam_detail' exam.pk %}" class="btn btn-outline-secondary btn-sm">
+        <i class="bi bi-arrow-left me-1"></i>Back to Exam
+    </a>
+</div>
+{% endblock %}
+
+{% block admin_content %}
+<div class="row g-3 mb-4">
+    <div class="col-sm-6 col-xl-3">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-body">
+                <div class="small text-muted">Total Participants</div>
+                <div class="h4 fw-bold mb-0">{{ summary.total_participants }}</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-sm-6 col-xl-3">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-body">
+                <div class="small text-muted">Completed</div>
+                <div class="h4 fw-bold text-success mb-0">{{ summary.completed_count }}</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-sm-6 col-xl-3">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-body">
+                <div class="small text-muted">Average Marks</div>
+                <div class="h4 fw-bold mb-0">{{ summary.average_marks }}</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-sm-6 col-xl-3">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-body">
+                <div class="small text-muted">Highest Score</div>
+                <div class="h4 fw-bold text-primary mb-0">{{ summary.highest_marks }}</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="card border-0 shadow-sm mb-3">
+    <div class="card-body py-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <div class="small">
+            <strong>Participant Leaderboard Access:</strong>
+            {% if exam.results_released or exam.status == 'closed' %}
+                <span class="badge bg-success-subtle text-success ms-1">Visible to Participants</span>
+            {% else %}
+                <span class="badge bg-warning-subtle text-warning-emphasis ms-1">Hidden Until Released or Closed</span>
+            {% endif %}
+        </div>
+        <form method="post" action="{% url 'exams:exam_toggle_results_release' exam.pk %}" class="d-inline">
+            {% csrf_token %}
+            <input type="hidden" name="next" value="{{ request.get_full_path }}">
+            <button type="submit" class="btn btn-sm {% if exam.results_released %}btn-outline-warning{% else %}btn-outline-success{% endif %}">
+                {% if exam.results_released %}
+                    <i class="bi bi-eye-slash me-1"></i>Hide Participant Leaderboard
+                {% else %}
+                    <i class="bi bi-eye me-1"></i>Release Leaderboard to Participants
+                {% endif %}
+            </button>
+        </form>
+    </div>
+</div>
+
+<div class="card border-0 shadow-sm">
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th>Rank</th>
+                    <th>Participant</th>
+                    <th>Status</th>
+                    <th>Start Time</th>
+                    <th>Completion Time</th>
+                    <th>Marks</th>
+                    <th>Percentage</th>
+                    <th class="text-end">Answers</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for row in ranked_rows %}
+                    <tr>
+                        <td>
+                            {% if row.rank %}
+                                <span class="badge bg-light text-dark border fw-bold">#{{ row.rank }}</span>
+                            {% else %}
+                                <span class="text-muted">&mdash;</span>
+                            {% endif %}
+                        </td>
+                        <td class="fw-semibold">{{ row.participant_name }}</td>
+                        <td>
+                            {% if row.status == 'submitted' %}
+                                <span class="badge bg-success-subtle text-success">Submitted</span>
+                            {% elif row.status == 'timed_out' %}
+                                <span class="badge bg-warning-subtle text-warning-emphasis">Timed Out</span>
+                            {% else %}
+                                <span class="badge bg-info-subtle text-info-emphasis">In Progress</span>
+                            {% endif %}
+                        </td>
+                        <td class="small text-muted">{{ row.started_at|date:"M d, Y H:i" }}</td>
+                        <td class="small text-muted">
+                            {% if row.completed_at %}
+                                {{ row.completed_at|date:"M d, Y H:i" }}
+                                <span class="d-block text-secondary">({{ row.completion_duration }})</span>
+                            {% else %}
+                                &mdash;
+                            {% endif %}
+                        </td>
+                        <td class="fw-semibold">
+                            {% if row.is_completed %}
+                                {{ row.marks_obtained|floatformat:"-2" }} / {{ row.total_marks|floatformat:"-2" }}
+                            {% else %}
+                                &mdash;
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if row.is_completed %}
+                                {{ row.percentage|floatformat:"-2" }}%
+                            {% else %}
+                                &mdash;
+                            {% endif %}
+                        </td>
+                        <td class="text-end">
+                            <a href="{% url 'exams:attempt_detail' exam.pk row.attempt.attempt_uid %}" class="btn btn-sm btn-outline-primary">
+                                <i class="bi bi-code-square me-1"></i>View Queries
+                            </a>
+                        </td>
+                    </tr>
+                {% empty %}
+                    <tr>
+                        <td colspan="8" class="text-center py-5 text-muted">
+                            No participants have attempted this examination yet.
+                        </td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

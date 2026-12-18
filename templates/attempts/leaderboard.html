@@ -1,0 +1,98 @@
+{% extends "base.html" %}
+
+{% block title %}Leaderboard | {{ exam.title }}{% endblock %}
+
+{% block content %}
+<div class="container py-5">
+    <div class="row justify-content-center">
+        <div class="col-lg-9">
+            <div class="card border-0 shadow-sm">
+                <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
+                    <div>
+                        <span class="badge bg-success-subtle text-success border border-success-subtle mb-1">Leaderboard</span>
+                        <h1 class="h4 fw-bold mb-0">{{ exam.title }}</h1>
+                    </div>
+                    {% if current_attempt_uid %}
+                        <a href="{% url 'attempts:result' current_attempt_uid %}" class="btn btn-outline-secondary btn-sm">
+                            <i class="bi bi-arrow-left me-1"></i>My Result
+                        </a>
+                    {% endif %}
+                </div>
+                <div class="card-body p-0">
+                    {% if not can_view %}
+                        <div class="text-center p-5">
+                            <div class="d-inline-flex align-items-center justify-content-center rounded-circle bg-warning-subtle text-warning-emphasis mb-3 icon-badge-lg">
+                                <i class="bi bi-lock fs-3"></i>
+                            </div>
+                            <h2 class="h5 fw-bold mb-2">Leaderboard Not Released Yet</h2>
+                            <p class="text-secondary mb-0">
+                                The leaderboard for this examination will become visible once the exam closes or the administrator releases results.
+                            </p>
+                        </div>
+                    {% elif ranked_rows %}
+                        <div class="table-responsive">
+                            <table class="table table-hover align-middle mb-0">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th style="width: 80px;">Rank</th>
+                                        <th>Participant</th>
+                                        <th>Marks</th>
+                                        <th>Percentage</th>
+                                        <th>Time Taken</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for row in ranked_rows %}
+                                        <tr class="{% if current_attempt_uid and row.attempt.attempt_uid|stringformat:'s' == current_attempt_uid %}table-success{% endif %}">
+                                            <td>
+                                                {% if row.rank == 1 %}
+                                                    <span class="badge bg-warning text-dark fw-bold px-2 py-1">
+                                                        <i class="bi bi-trophy-fill me-1"></i>1
+                                                    </span>
+                                                {% elif row.rank == 2 %}
+                                                    <span class="badge bg-secondary fw-bold px-2 py-1">2</span>
+                                                {% elif row.rank == 3 %}
+                                                    <span class="badge bg-danger-subtle text-danger-emphasis border fw-bold px-2 py-1">3</span>
+                                                {% elif row.rank %}
+                                                    <span class="fw-semibold">{{ row.rank }}</span>
+                                                {% else %}
+                                                    <span class="text-muted">&mdash;</span>
+                                                {% endif %}
+                                            </td>
+                                            <td class="fw-semibold">
+                                                {{ row.participant_name }}
+                                                {% if not row.is_completed %}
+                                                    <span class="badge bg-info-subtle text-info-emphasis ms-1">In Progress</span>
+                                                {% endif %}
+                                            </td>
+                                            <td>
+                                                {% if row.is_completed %}
+                                                    {{ row.marks_obtained|floatformat:"-2" }}/{{ row.total_marks|floatformat:"-2" }}
+                                                {% else %}
+                                                    <span class="text-muted">&mdash;</span>
+                                                {% endif %}
+                                            </td>
+                                            <td>
+                                                {% if row.is_completed %}
+                                                    <span class="fw-semibold">{{ row.percentage|floatformat:"-2" }}%</span>
+                                                {% else %}
+                                                    <span class="text-muted">&mdash;</span>
+                                                {% endif %}
+                                            </td>
+                                            <td class="text-muted small">{{ row.completion_duration }}</td>
+                                        </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                    {% else %}
+                        <div class="text-center p-5 text-muted">
+                            No participants have attempted this examination yet.
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,33 @@
+services:
+  - type: web
+    name: sql-arena
+    runtime: python
+    plan: free
+    buildCommand: "./build.sh"
+    startCommand: "gunicorn config.wsgi:application --bind 0.0.0.0:$PORT --workers 2 --threads 4 --timeout 60"
+    healthCheckPath: "/healthz/"
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.11.9"
+      - key: DJANGO_SETTINGS_MODULE
+        value: "config.settings.prod"
+      - key: DJANGO_SECRET_KEY
+        generateValue: true
+      - key: DJANGO_ALLOWED_HOSTS
+        value: ""
+      - key: CSRF_TRUSTED_ORIGINS
+        value: ""
+      - key: DATABASE_URL
+        sync: false
+      - key: SQL_RUNNER_DATABASE_URL
+        sync: false
+      - key: SQL_RUNNER_READONLY_ROLE
+        value: "sql_arena_readonly"
+      - key: SQL_RUNNER_STATEMENT_TIMEOUT_MS
+        value: "3000"
+      - key: SQL_RUNNER_LOCK_TIMEOUT_MS
+        value: "1000"
+      - key: SQL_RUNNER_MAX_ROWS
+        value: "200"
+      - key: TIME_ZONE
+        value: "UTC"

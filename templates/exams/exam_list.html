@@ -1,0 +1,149 @@
+{% extends "admin_portal/base_admin.html" %}
+
+{% block title %}Examinations | SQL Arena Admin{% endblock %}
+{% block page_title %}Examinations{% endblock %}
+
+{% block header_actions %}
+<a href="{% url 'exams:exam_create' %}" class="btn btn-success btn-sm">
+    <i class="bi bi-plus-lg me-1"></i>New Examination
+</a>
+{% endblock %}
+
+{% block admin_content %}
+<div class="card border-0 shadow-sm mb-3">
+    <div class="card-body">
+        <form method="get" class="row g-2 align-items-end">
+            <div class="col-md-6">
+                <label for="searchInput" class="form-label small fw-medium text-muted">Search</label>
+                <input
+                    id="searchInput"
+                    type="text"
+                    name="q"
+                    value="{{ search_query }}"
+                    class="form-control"
+                    placeholder="Search by title or description..."
+                >
+            </div>
+            <div class="col-md-3">
+                <label for="statusSelect" class="form-label small fw-medium text-muted">Status</label>
+                <select id="statusSelect" name="status" class="form-select">
+                    <option value="">All Statuses</option>
+                    {% for value, label in status_choices %}
+                        <option value="{{ value }}" {% if status_filter == value %}selected{% endif %}>{{ label }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-3 d-flex gap-2">
+                <button type="submit" class="btn btn-primary flex-grow-1">
+                    <i class="bi bi-search me-1"></i>Filter
+                </button>
+                <a href="{% url 'exams:exam_list' %}" class="btn btn-outline-secondary">Reset</a>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="card border-0 shadow-sm">
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th>Examination</th>
+                    <th>Status</th>
+                    <th>Duration</th>
+                    <th>Total Marks</th>
+                    <th>Questions</th>
+                    <th>Attempts</th>
+                    <th>Created</th>
+                    <th class="text-end">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for exam in examinations %}
+                    <tr>
+                        <td>
+                            <a href="{% url 'exams:exam_detail' exam.pk %}" class="fw-semibold text-decoration-none text-dark d-block">
+                                {{ exam.title }}
+                            </a>
+                            {% if exam.description %}
+                                <small class="text-muted text-truncate d-inline-block" style="max-width: 320px;">
+                                    {{ exam.description }}
+                                </small>
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if exam.status == 'published' %}
+                                <span class="badge bg-success-subtle text-success border border-success-subtle">Published</span>
+                            {% elif exam.status == 'closed' %}
+                                <span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle">Closed</span>
+                            {% else %}
+                                <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle">Draft</span>
+                            {% endif %}
+                        </td>
+                        <td>{{ exam.duration_minutes }} min</td>
+                        <td>{{ exam.total_marks }}</td>
+                        <td>{{ exam.question_count }}</td>
+                        <td>{{ exam.attempt_count }}</td>
+                        <td class="text-muted small">{{ exam.created_at|date:"M d, Y" }}</td>
+                        <td class="text-end">
+                            <div class="d-inline-flex gap-1">
+                                <a href="{% url 'exams:exam_results' exam.pk %}" class="btn btn-sm btn-outline-success" title="Results &amp; Reports">
+                                    <i class="bi bi-bar-chart-line"></i>
+                                </a>
+                                <a href="{% url 'exams:exam_detail' exam.pk %}" class="btn btn-sm btn-outline-primary" title="View Details">
+                                    <i class="bi bi-eye"></i>
+                                </a>
+                                <a href="{% url 'exams:exam_edit' exam.pk %}" class="btn btn-sm btn-outline-secondary" title="Edit">
+                                    <i class="bi bi-pencil"></i>
+                                </a>
+                                <form method="post" action="{% url 'exams:exam_toggle_publish' exam.pk %}" class="d-inline">
+                                    {% csrf_token %}
+                                    <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                                    {% if exam.status == 'published' %}
+                                        <button type="submit" class="btn btn-sm btn-outline-warning" title="Unpublish">
+                                            <i class="bi bi-pause-circle"></i>
+                                        </button>
+                                    {% else %}
+                                        <button type="submit" class="btn btn-sm btn-outline-success" title="Publish">
+                                            <i class="bi bi-broadcast"></i>
+                                        </button>
+                                    {% endif %}
+                                </form>
+                                <a href="{% url 'exams:exam_delete' exam.pk %}" class="btn btn-sm btn-outline-danger" title="Delete">
+                                    <i class="bi bi-trash"></i>
+                                </a>
+                            </div>
+                        </td>
+                    </tr>
+                {% empty %}
+                    <tr>
+                        <td colspan="8" class="text-center py-5 text-muted">
+                            No examinations match your filter.
+                            <a href="{% url 'exams:exam_create' %}" class="ms-1">Create a new examination</a>.
+                        </td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% if is_paginated %}
+        <div class="card-footer bg-white d-flex justify-content-between align-items-center">
+            <small class="text-muted">Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</small>
+            <nav aria-label="Examinations pagination">
+                <ul class="pagination pagination-sm mb-0">
+                    {% if page_obj.has_previous %}
+                        <li class="page-item">
+                            <a class="page-link" href="?page={{ page_obj.previous_page_number }}&q={{ search_query }}&status={{ status_filter }}">Previous</a>
+                        </li>
+                    {% endif %}
+                    {% if page_obj.has_next %}
+                        <li class="page-item">
+                            <a class="page-link" href="?page={{ page_obj.next_page_number }}&q={{ search_query }}&status={{ status_filter }}">Next</a>
+                        </li>
+                    {% endif %}
+                </ul>
+            </nav>
+        </div>
+    {% endif %}
+</div>
+{% endblock %}

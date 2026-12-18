@@ -1,0 +1,259 @@
+{% extends "admin_portal/base_admin.html" %}
+
+{% block title %}{{ exam.title }} | SQL Arena Admin{% endblock %}
+{% block page_title %}Examination Details{% endblock %}
+
+{% block header_actions %}
+<div class="d-flex flex-wrap gap-2">
+    <a href="{% url 'exams:exam_results' exam.pk %}" class="btn btn-outline-primary btn-sm">
+        <i class="bi bi-bar-chart-line me-1"></i>Results ({{ attempt_count }})
+    </a>
+    <a href="{% url 'exams:exam_leaderboard' exam.pk %}" class="btn btn-outline-primary btn-sm">
+        <i class="bi bi-trophy me-1"></i>Leaderboard
+    </a>
+    <a href="{% url 'exams:exam_edit' exam.pk %}" class="btn btn-outline-secondary btn-sm">
+        <i class="bi bi-pencil me-1"></i>Edit
+    </a>
+    <form method="post" action="{% url 'exams:exam_toggle_publish' exam.pk %}" class="d-inline">
+        {% csrf_token %}
+        {% if exam.status == 'published' %}
+            <button type="submit" class="btn btn-warning btn-sm">
+                <i class="bi bi-pause-circle me-1"></i>Unpublish
+            </button>
+        {% else %}
+            <button type="submit" class="btn btn-success btn-sm">
+                <i class="bi bi-broadcast me-1"></i>Publish Exam
+            </button>
+        {% endif %}
+    </form>
+    {% if exam.status != 'closed' %}
+        <form method="post" action="{% url 'exams:exam_close' exam.pk %}" class="d-inline">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-outline-dark btn-sm">
+                <i class="bi bi-lock me-1"></i>Close Exam
+            </button>
+        </form>
+    {% endif %}
+    <a href="{% url 'exams:exam_delete' exam.pk %}" class="btn btn-outline-danger btn-sm">
+        <i class="bi bi-trash me-1"></i>Delete
+    </a>
+</div>
+{% endblock %}
+
+{% block admin_content %}
+{% if not questions or missing_expected_count or question_marks_sum != exam.total_marks %}
+    <div class="alert alert-warning d-flex align-items-start gap-2 mb-4" role="alert">
+        <i class="bi bi-exclamation-triangle-fill mt-1"></i>
+        <div class="small">
+            <strong>Examination Readiness Check:</strong>
+            <ul class="mb-0 ps-3 mt-1">
+                {% if not questions %}
+                    <li>Add at least one SQL question before publishing.</li>
+                {% endif %}
+                {% if missing_expected_count %}
+                    <li>{{ missing_expected_count }} question{{ missing_expected_count|pluralize }} still lack{{ missing_expected_count|yesno:",s" }} a saved Expected Output (preview &amp; test to auto-save).</li>
+                {% endif %}
+                {% if questions and question_marks_sum != exam.total_marks %}
+                    <li>Question marks sum (<strong>{{ question_marks_sum }}</strong>) differs from Exam Total Marks (<strong>{{ exam.total_marks }}</strong>).</li>
+                {% endif %}
+            </ul>
+        </div>
+    </div>
+{% endif %}
+
+<div class="row g-4">
+    <div class="col-lg-8">
+        <div class="card border-0 shadow-sm mb-4">
+            <div class="card-body p-4">
+                <div class="d-flex justify-content-between align-items-start gap-3 mb-3">
+                    <div>
+                        <h2 class="h4 fw-bold mb-1">{{ exam.title }}</h2>
+                        <div class="text-muted small">
+                            Created by {{ exam.created_by.username }} on {{ exam.created_at|date:"M d, Y H:i" }}
+                        </div>
+                    </div>
+                    {% if exam.status == 'published' %}
+                        <span class="badge bg-success-subtle text-success border border-success-subtle px-3 py-2">Published</span>
+                    {% elif exam.status == 'closed' %}
+                        <span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle px-3 py-2">Closed</span>
+                    {% else %}
+                        <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle px-3 py-2">Draft</span>
+                    {% endif %}
+                </div>
+
+                {% if exam.description %}
+                    <p class="text-secondary mb-3">{{ exam.description|linebreaksbr }}</p>
+                {% else %}
+                    <p class="text-muted fst-italic mb-3">No description provided.</p>
+                {% endif %}
+
+                {% if exam.instructions %}
+                    <div class="bg-light border rounded-3 p-3">
+                        <div class="fw-semibold small text-uppercase text-muted mb-1">Participant Instructions</div>
+                        <div class="small text-dark">{{ exam.instructions|linebreaksbr }}</div>
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+
+        <div class="card border-0 shadow-sm">
+            <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
+                <div>
+                    <h3 class="h6 fw-bold mb-0">Questions ({{ questions|length }})</h3>
+                    <small class="{% if question_marks_sum != exam.total_marks %}text-warning-emphasis{% else %}text-muted{% endif %}">
+                        Question Marks Sum: <strong>{{ question_marks_sum }}</strong> / Exam Total: <strong>{{ exam.total_marks }}</strong>
+                    </small>
+                </div>
+                <a href="{% url 'exams:question_create' exam.pk %}" class="btn btn-success btn-sm">
+                    <i class="bi bi-plus-lg me-1"></i>Add Question
+                </a>
+            </div>
+            <div class="card-body p-0">
+                {% if questions %}
+                    <div class="table-responsive">
+                        <table class="table table-hover align-middle mb-0" id="questionListTable" data-reorder-url="{% url 'exams:question_reorder' exam.pk %}">
+                            <thead class="table-light">
+                                <tr>
+                                    <th style="width: 90px;">Order</th>
+                                    <th>Question</th>
+                                    <th>Tables</th>
+                                    <th>Marks</th>
+                                    <th>Expected Output</th>
+                                    <th class="text-end">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody id="questionSortableBody">
+                                {% for question in questions %}
+                                    <tr data-question-id="{{ question.pk }}" draggable="true">
+                                        <td>
+                                            <div class="d-flex align-items-center gap-1">
+                                                <span class="drag-handle text-muted" title="Drag to reorder" style="cursor: grab;">
+                                                    <i class="bi bi-grip-vertical"></i>
+                                                </span>
+                                                <span class="badge bg-light text-dark border">#{{ question.display_order }}</span>
+                                            </div>
+                                        </td>
+                                        <td>
+                                            <a href="{% url 'exams:question_preview' exam.pk question.pk %}" class="fw-semibold text-decoration-none text-dark d-block">
+                                                {{ question.title }}
+                                            </a>
+                                            <div class="small text-muted">
+                                                {{ question.get_dialect_display }}
+                                                {% if question.order_matters %}
+                                                    &middot; <span class="text-primary">Order sensitive</span>
+                                                {% endif %}
+                                            </div>
+                                        </td>
+                                        <td>
+                                            {% for ds in question.datasets.all %}
+                                                {% for tbl in ds.table_names %}
+                                                    <span class="badge bg-secondary-subtle text-secondary border me-1">{{ tbl }}</span>
+                                                {% endfor %}
+                                            {% empty %}
+                                                <span class="text-muted small">None</span>
+                                            {% endfor %}
+                                        </td>
+                                        <td class="fw-semibold">{{ question.marks }}</td>
+                                        <td>
+                                            {% if question.expected_output.columns %}
+                                                <span class="badge bg-success-subtle text-success border border-success-subtle">
+                                                    {{ question.expected_output.rows|length }} row{{ question.expected_output.rows|length|pluralize }}
+                                                </span>
+                                            {% else %}
+                                                <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle">
+                                                    Not set
+                                                </span>
+                                            {% endif %}
+                                        </td>
+                                        <td class="text-end">
+                                            <div class="d-inline-flex gap-1">
+                                                <form method="post" action="{% url 'exams:question_move' exam.pk question.pk 'up' %}" class="d-inline">
+                                                    {% csrf_token %}
+                                                    <button type="submit" class="btn btn-sm btn-outline-secondary" title="Move Up" {% if forloop.first %}disabled{% endif %}>
+                                                        <i class="bi bi-arrow-up"></i>
+                                                    </button>
+                                                </form>
+                                                <form method="post" action="{% url 'exams:question_move' exam.pk question.pk 'down' %}" class="d-inline">
+                                                    {% csrf_token %}
+                                                    <button type="submit" class="btn btn-sm btn-outline-secondary" title="Move Down" {% if forloop.last %}disabled{% endif %}>
+                                                        <i class="bi bi-arrow-down"></i>
+                                                    </button>
+                                                </form>
+                                                <a href="{% url 'exams:question_preview' exam.pk question.pk %}" class="btn btn-sm btn-outline-primary" title="Preview &amp; Test">
+                                                    <i class="bi bi-play-circle"></i>
+                                                </a>
+                                                <a href="{% url 'exams:question_edit' exam.pk question.pk %}" class="btn btn-sm btn-outline-secondary" title="Edit">
+                                                    <i class="bi bi-pencil"></i>
+                                                </a>
+                                                <a href="{% url 'exams:question_delete' exam.pk question.pk %}" class="btn btn-sm btn-outline-danger" title="Delete">
+                                                    <i class="bi bi-trash"></i>
+                                                </a>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                {% else %}
+                    <div class="text-center py-5 text-muted">
+                        <p class="mb-2">No SQL questions added yet.</p>
+                        <a href="{% url 'exams:question_create' exam.pk %}" class="btn btn-outline-success btn-sm">
+                            <i class="bi bi-plus-lg me-1"></i>Add First Question
+                        </a>
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-4">
+        <div class="card border-0 shadow-sm mb-4">
+            <div class="card-body p-4">
+                <h3 class="h6 fw-bold mb-3">Examination Settings</h3>
+                <dl class="row mb-0 small g-2">
+                    <dt class="col-6 text-muted">Duration</dt>
+                    <dd class="col-6 text-end fw-semibold">{{ exam.duration_minutes }} minutes</dd>
+
+                    <dt class="col-6 text-muted">Total Marks</dt>
+                    <dd class="col-6 text-end fw-semibold">{{ exam.total_marks }}</dd>
+
+                    <dt class="col-6 text-muted">Participants</dt>
+                    <dd class="col-6 text-end fw-semibold">{{ attempt_count }}</dd>
+
+                    <dt class="col-6 text-muted">Start Window</dt>
+                    <dd class="col-6 text-end">{{ exam.start_time|date:"M d, Y H:i"|default:"Anytime" }}</dd>
+
+                    <dt class="col-6 text-muted">End Window</dt>
+                    <dd class="col-6 text-end">{{ exam.end_time|date:"M d, Y H:i"|default:"No limit" }}</dd>
+
+                    <dt class="col-6 text-muted">Results Released</dt>
+                    <dd class="col-6 text-end">
+                        {% if exam.results_released %}
+                            <span class="text-success fw-semibold">Yes</span>
+                        {% else %}
+                            <span class="text-muted">No</span>
+                        {% endif %}
+                    </dd>
+                </dl>
+            </div>
+        </div>
+
+        <div class="card border-0 shadow-sm">
+            <div class="card-body p-4">
+                <h3 class="h6 fw-bold mb-2">Participant Exam Link</h3>
+                <p class="small text-muted mb-2">
+                    Share this link with participants once the exam is published (participant exam portal arrives in Phase 5).
+                </p>
+                <div class="input-group input-group-sm">
+                    <input type="text" class="form-control font-monospace" id="examShareUrl" value="{{ share_url }}" readonly>
+                    <button class="btn btn-outline-secondary" type="button" data-copy-target="#examShareUrl">
+                        <i class="bi bi-clipboard"></i>
+                    </button>
+                </div>
+                <div id="copyFeedback" class="small text-success mt-1 d-none">Link copied to clipboard!</div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+
+{% block title %}SQL Arena | Online SQL Examination Platform{% endblock %}
+
+{% block content %}
+<section class="py-5">
+    <div class="container py-4">
+        <div class="row align-items-center g-5">
+            <div class="col-lg-7">
+                <span class="badge bg-success-subtle text-success border border-success-subtle mb-3 px-3 py-2">
+                    PostgreSQL Practice &amp; Timed Assessments
+                </span>
+                <h1 class="display-5 fw-bold mb-3">
+                    Master SQL through real-time, automated assessments.
+                </h1>
+                <p class="lead text-secondary mb-4">
+                    SQL Arena enables instructors to create multi-table PostgreSQL examinations and lets
+                    participants write, execute, and submit queries with instant automated grading.
+                </p>
+                <div class="d-flex flex-wrap gap-3">
+                    <a href="{% url 'accounts:login' %}" class="btn btn-success btn-lg px-4">
+                        <i class="bi bi-shield-lock me-2"></i>Admin Portal
+                    </a>
+                </div>
+            </div>
+            <div class="col-lg-5">
+                <div class="card border-0 shadow-sm">
+                    <div class="card-body p-4">
+                        <h5 class="fw-semibold mb-3">Platform Highlights</h5>
+                        <ul class="list-unstyled mb-0 d-grid gap-3 text-secondary">
+                            <li class="d-flex gap-2">
+                                <i class="bi bi-check-circle-fill text-success mt-1"></i>
+                                <span>Isolated read-only PostgreSQL execution sandbox</span>
+                            </li>
+                            <li class="d-flex gap-2">
+                                <i class="bi bi-check-circle-fill text-success mt-1"></i>
+                                <span>Server-enforced countdown timers &amp; auto-submission</span>
+                            </li>
+                            <li class="d-flex gap-2">
+                                <i class="bi bi-check-circle-fill text-success mt-1"></i>
+                                <span>Automated output comparison &amp; live leaderboards</span>
+                            </li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+{% endblock %}

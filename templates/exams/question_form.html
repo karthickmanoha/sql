@@ -1,0 +1,220 @@
+{% extends "admin_portal/base_admin.html" %}
+{% load static %}
+
+{% block title %}{% if is_edit %}Edit Question{% else %}Add Question{% endif %} | {{ exam.title }}{% endblock %}
+{% block page_title %}{% if is_edit %}Edit Question{% else %}Add Question{% endif %} &mdash; {{ exam.title }}{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/codemirror@5.65.16/lib/codemirror.min.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/codemirror@5.65.16/theme/eclipse.min.css">
+{% endblock %}
+
+{% block header_actions %}
+<a href="{% url 'exams:exam_detail' exam.pk %}" class="btn btn-outline-secondary btn-sm">
+    <i class="bi bi-arrow-left me-1"></i>Back to Examination
+</a>
+{% endblock %}
+
+{% block admin_content %}
+<form method="post" novalidate id="questionForm">
+    {% csrf_token %}
+
+    {% if form.non_field_errors or dataset_formset.non_form_errors %}
+        <div class="alert alert-danger">
+            {% for error in form.non_field_errors %}<div>{{ error }}</div>{% endfor %}
+            {% for error in dataset_formset.non_form_errors %}<div>{{ error }}</div>{% endfor %}
+        </div>
+    {% endif %}
+
+    <div class="row g-4">
+        <div class="col-lg-8">
+            <div class="card border-0 shadow-sm mb-4">
+                <div class="card-header bg-white py-3">
+                    <h2 class="h6 fw-bold mb-0">1. Question Details</h2>
+                </div>
+                <div class="card-body p-4">
+                    <div class="mb-3">
+                        <label for="{{ form.title.id_for_label }}" class="form-label fw-medium">Question Title <span class="text-danger">*</span></label>
+                        {{ form.title }}
+                        {% if form.title.errors %}
+                            <div class="text-danger small mt-1">{{ form.title.errors|join:", " }}</div>
+                        {% endif %}
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="{{ form.description.id_for_label }}" class="form-label fw-medium">Problem Description <span class="text-danger">*</span></label>
+                        {{ form.description }}
+                        {% if form.description.errors %}
+                            <div class="text-danger small mt-1">{{ form.description.errors|join:", " }}</div>
+                        {% endif %}
+                    </div>
+
+                    <div class="row g-3">
+                        <div class="col-md-4">
+                            <label for="{{ form.dialect.id_for_label }}" class="form-label fw-medium">SQL Dialect</label>
+                            {{ form.dialect }}
+                        </div>
+                        <div class="col-md-4">
+                            <label for="{{ form.marks.id_for_label }}" class="form-label fw-medium">Marks <span class="text-danger">*</span></label>
+                            {{ form.marks }}
+                            {% if form.marks.errors %}
+                                <div class="text-danger small mt-1">{{ form.marks.errors|join:", " }}</div>
+                            {% endif %}
+                        </div>
+                        <div class="col-md-4">
+                            <label for="{{ form.display_order.id_for_label }}" class="form-label fw-medium">Display Order</label>
+                            {{ form.display_order }}
+                            {% if form.display_order.errors %}
+                                <div class="text-danger small mt-1">{{ form.display_order.errors|join:", " }}</div>
+                            {% endif %}
+                        </div>
+                    </div>
+
+                    <div class="form-check form-switch mt-3">
+                        {{ form.order_matters }}
+                        <label class="form-check-label fw-medium" for="{{ form.order_matters.id_for_label }}">
+                            Output row ordering matters (requires matching ORDER BY sequence)
+                        </label>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Multi-table Datasets -->
+            <div class="card border-0 shadow-sm mb-4">
+                <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+                    <div>
+                        <h2 class="h6 fw-bold mb-0">2. Schema &amp; Sample Data (Multi-table Supported)</h2>
+                        <small class="text-muted">Write one or more CREATE TABLE and INSERT INTO statements per dataset block.</small>
+                    </div>
+                    <button type="button" class="btn btn-outline-primary btn-sm" id="addDatasetBtn">
+                        <i class="bi bi-plus-lg me-1"></i>Add Dataset Block
+                    </button>
+                </div>
+                <div class="card-body p-4">
+                    {{ dataset_formset.management_form }}
+                    <div id="datasetFormsContainer" class="d-grid gap-4">
+                        {% for ds_form in dataset_formset %}
+                            <div class="dataset-form-card border rounded-3 p-3 bg-light">
+                                {{ ds_form.id }}
+                                <div class="d-flex justify-content-between align-items-center mb-3">
+                                    <span class="fw-semibold small text-uppercase text-secondary">Dataset Block #<span class="dataset-index">{{ forloop.counter }}</span></span>
+                                    <div class="d-flex align-items-center gap-3">
+                                        <div class="d-flex align-items-center gap-2">
+                                            <label class="small text-muted mb-0" for="{{ ds_form.display_order.id_for_label }}">Order:</label>
+                                            <div style="width: 72px;">{{ ds_form.display_order }}</div>
+                                        </div>
+                                        {% if dataset_formset.can_delete %}
+                                            <div class="form-check mb-0">
+                                                {{ ds_form.DELETE }}
+                                                <label class="form-check-label small text-danger" for="{{ ds_form.DELETE.id_for_label }}">Remove</label>
+                                            </div>
+                                        {% endif %}
+                                    </div>
+                                </div>
+
+                                {% if ds_form.non_field_errors %}
+                                    <div class="alert alert-danger py-2 small">{{ ds_form.non_field_errors|join:", " }}</div>
+                                {% endif %}
+
+                                <div class="mb-3">
+                                    <label class="form-label small fw-medium" for="{{ ds_form.schema_sql.id_for_label }}">Table Creation SQL (CREATE TABLE ...) <span class="text-danger">*</span></label>
+                                    {{ ds_form.schema_sql }}
+                                    {% if ds_form.schema_sql.errors %}
+                                        <div class="text-danger small mt-1">{{ ds_form.schema_sql.errors|join:", " }}</div>
+                                    {% endif %}
+                                </div>
+
+                                <div>
+                                    <label class="form-label small fw-medium" for="{{ ds_form.seed_sql.id_for_label }}">Sample Data Insertion SQL (INSERT INTO ...)</label>
+                                    {{ ds_form.seed_sql }}
+                                    {% if ds_form.seed_sql.errors %}
+                                        <div class="text-danger small mt-1">{{ ds_form.seed_sql.errors|join:", " }}</div>
+                                    {% endif %}
+                                </div>
+                            </div>
+                        {% endfor %}
+                    </div>
+
+                    <!-- Hidden template for adding dataset blocks dynamically -->
+                    <template id="emptyDatasetTemplate">
+                        <div class="dataset-form-card border rounded-3 p-3 bg-light">
+                            {{ dataset_formset.empty_form.id }}
+                            <div class="d-flex justify-content-between align-items-center mb-3">
+                                <span class="fw-semibold small text-uppercase text-secondary">Dataset Block #<span class="dataset-index">__NUM__</span></span>
+                                <div class="d-flex align-items-center gap-3">
+                                    <div class="d-flex align-items-center gap-2">
+                                        <label class="small text-muted mb-0" for="{{ dataset_formset.empty_form.display_order.id_for_label }}">Order:</label>
+                                        <div style="width: 72px;">{{ dataset_formset.empty_form.display_order }}</div>
+                                    </div>
+                                    {% if dataset_formset.can_delete %}
+                                        <div class="form-check mb-0">
+                                            {{ dataset_formset.empty_form.DELETE }}
+                                            <label class="form-check-label small text-danger" for="{{ dataset_formset.empty_form.DELETE.id_for_label }}">Remove</label>
+                                        </div>
+                                    {% endif %}
+                                </div>
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label small fw-medium" for="{{ dataset_formset.empty_form.schema_sql.id_for_label }}">Table Creation SQL (CREATE TABLE ...) <span class="text-danger">*</span></label>
+                                {{ dataset_formset.empty_form.schema_sql }}
+                            </div>
+                            <div>
+                                <label class="form-label small fw-medium" for="{{ dataset_formset.empty_form.seed_sql.id_for_label }}">Sample Data Insertion SQL (INSERT INTO ...)</label>
+                                {{ dataset_formset.empty_form.seed_sql }}
+                            </div>
+                        </div>
+                    </template>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-4">
+            <div class="card border-0 shadow-sm mb-4">
+                <div class="card-header bg-white py-3">
+                    <h2 class="h6 fw-bold mb-0">3. Reference Solution &amp; Expected Output</h2>
+                </div>
+                <div class="card-body p-4">
+                    <div class="mb-3">
+                        <label for="{{ form.reference_sql.id_for_label }}" class="form-label fw-medium">
+                            Reference SQL Query <span class="text-danger">*</span>
+                            <span class="badge bg-dark-subtle text-dark ms-1">Private to Admin</span>
+                        </label>
+                        {{ form.reference_sql }}
+                        {% if form.reference_sql.errors %}
+                            <div class="text-danger small mt-1">{{ form.reference_sql.errors|join:", " }}</div>
+                        {% endif %}
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="{{ form.expected_output_json.id_for_label }}" class="form-label fw-medium">
+                            Expected Output (JSON)
+                        </label>
+                        {{ form.expected_output_json }}
+                        <div class="form-text">{{ form.expected_output_json.help_text }}</div>
+                        {% if form.expected_output_json.errors %}
+                            <div class="text-danger small mt-1">{{ form.expected_output_json.errors|join:", " }}</div>
+                        {% endif %}
+                    </div>
+
+                    <div class="d-grid gap-2 mt-4">
+                        <button type="submit" name="save_action" value="save_and_preview" class="btn btn-success">
+                            <i class="bi bi-play-circle me-1"></i>Save &amp; Preview / Test Question
+                        </button>
+                        <button type="submit" name="save_action" value="save" class="btn btn-outline-primary">
+                            <i class="bi bi-check-lg me-1"></i>Save &amp; Return to Exam
+                        </button>
+                        <a href="{% url 'exams:exam_detail' exam.pk %}" class="btn btn-outline-secondary">Cancel</a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</form>
+{% endblock %}
+
+{% block extra_js %}
+{{ block.super }}
+<script src="https://cdn.jsdelivr.net/npm/codemirror@5.65.16/lib/codemirror.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/codemirror@5.65.16/mode/sql/sql.min.js"></script>
+<script src="{% static 'js/question_editor.js' %}"></script>
+{% endblock %}
